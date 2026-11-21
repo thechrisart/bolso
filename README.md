@@ -2,7 +2,8 @@
 
 Controle financeiro mensal: ganhos, contas fixas, gastos variáveis e gastos extras, com abas por mês, visão do ano e exportação em PDF e Excel. Funciona no computador, no tablet e no celular.
 
-- Site: [thechrisart.github.io/bolso](https://thechrisart.github.io/bolso/), no GitHub Pages (pasta raiz deste repositório)
+- Site: [kbtlab.net/bolso](https://kbtlab.net/bolso/), no VPS (publicar com `./deploy-vps.sh`)
+- Cópia no GitHub Pages: [thechrisart.github.io/bolso](https://thechrisart.github.io/bolso/) (branch main)
 - App: instalável na tela de início do celular (PWA); o próprio site mostra como instalar
 - Banco de dados e login: Supabase
 
