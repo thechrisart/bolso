@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- Segurança: só scripts do próprio site; dados só com o Supabase do kbtlab.net; não pode ser embutido em outra página -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://kbtlab.net wss://kbtlab.net; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
 <title>Bolso</title>
 <meta name="description" content="Controle financeiro mensal: ganhos, contas, gastos e visão do ano.">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF">
@@ -296,7 +299,7 @@ body.has-ibar{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 
 <script src="config.js"></script>
 <script src="i18n.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js"></script>
+<script src="vendor/supabase.js"></script><!-- supabase-js 2.50.0 -->
 <script>
 /* Idioma: o texto em português é a chave de tradução. Categorias ficam salvas em português e só são traduzidas na tela. */
 const I18N=window.BOLSO_I18N;
@@ -505,12 +508,12 @@ function daysToDue(r){
 const dueSoon=r=>{if(r.paid)return false;const n=daysToDue(r);return n!==null&&n>=0&&n<=3};
 function moneyInput(id,val,label){return `<div class="money"><input id="${id}" class="val" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="${esc(label)}" value="${val?dec.format(val):''}" data-f="value"></div>`}
 function rowHtml(sec,r){
-  const p=`${sec.key}-${r.id}`,del=`<button class="del" data-act="del" aria-label="${tx('Remover {0}',esc(r.desc||tx('linha')))}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l8 8M11 3l-8 8"/></svg></button>`;
+  const rowId=esc(r.id),p=`${sec.key}-${rowId}`,del=`<button class="del" data-act="del" aria-label="${tx('Remover {0}',esc(r.desc||tx('linha')))}"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l8 8M11 3l-8 8"/></svg></button>`;
   const desc=`<input id="${p}-desc" class="desc" data-f="desc" value="${esc(r.desc)}" placeholder="${tx('Descrição')}" aria-label="${tx('Descrição')}">`;
-  if(sec.kind==='income')return `<div class="row g-income" data-sec="${sec.key}" data-row="${r.id}">${desc}${moneyInput(p+'-v',r.value,tx('Valor'))}${del}</div>`;
-  if(sec.kind==='bill')return `<div class="row g-bill${r.paid?' paid':''}${dueSoon(r)?' soon':''}" data-sec="${sec.key}" data-row="${r.id}"><input type="checkbox" class="chk" id="${p}-paid" data-f="paid" ${r.paid?'checked':''} aria-label="${tx('Pago')}">${desc}<label class="duebox" for="${p}-due"><span class="duelbl">${tx('Vence dia')}</span><input id="${p}-due" class="due" data-f="due" inputmode="numeric" maxlength="2" placeholder="—" value="${r.due||''}" aria-label="${tx('Dia do vencimento')}"></label>${moneyInput(p+'-v',r.value,tx('Valor'))}${del}</div>`;
+  if(sec.kind==='income')return `<div class="row g-income" data-sec="${sec.key}" data-row="${rowId}">${desc}${moneyInput(p+'-v',r.value,tx('Valor'))}${del}</div>`;
+  if(sec.kind==='bill')return `<div class="row g-bill${r.paid?' paid':''}${dueSoon(r)?' soon':''}" data-sec="${sec.key}" data-row="${rowId}"><input type="checkbox" class="chk" id="${p}-paid" data-f="paid" ${r.paid?'checked':''} aria-label="${tx('Pago')}">${desc}<label class="duebox" for="${p}-due"><span class="duelbl">${tx('Vence dia')}</span><input id="${p}-due" class="due" data-f="due" inputmode="numeric" maxlength="2" placeholder="—" value="${esc(r.due||'')}" aria-label="${tx('Dia do vencimento')}"></label>${moneyInput(p+'-v',r.value,tx('Valor'))}${del}</div>`;
   const cats=CATS.map(c=>`<option value="${c}"${c===r.cat?' selected':''}>${tx(c)}</option>`).join('');
-  return `<div class="row g-extra" data-sec="${sec.key}" data-row="${r.id}"><input type="date" id="${p}-date" class="xdate" data-f="date" value="${esc(r.date||'')}" aria-label="${tx('Data')}">${desc}<select id="${p}-cat" class="xcat" data-f="cat" aria-label="${tx('Categoria')}">${cats}</select>${moneyInput(p+'-v',r.value,tx('Valor'))}${del}</div>`;
+  return `<div class="row g-extra" data-sec="${sec.key}" data-row="${rowId}"><input type="date" id="${p}-date" class="xdate" data-f="date" value="${esc(r.date||'')}" aria-label="${tx('Data')}">${desc}<select id="${p}-cat" class="xcat" data-f="cat" aria-label="${tx('Categoria')}">${cats}</select>${moneyInput(p+'-v',r.value,tx('Valor'))}${del}</div>`;
 }
 function secHtml(sec,m,t){
   const rows=m[sec.key];
@@ -591,7 +594,8 @@ const ICON={
   file:'<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 2v8m-3-3l3 3 3-3M3 13h10"/></svg>'};
 const exportBtns=()=>`<button class="btn" data-act="pdf">${ICON.file}PDF</button><button class="btn" data-act="xlsx">${ICON.file}Excel</button>`;
 const money=v=>brl.format(v).replace(/ /g,' ');
-const LIBS={xlsx:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',jspdf:'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',autotable:'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js'};
+/* Cópias locais (xlsx 0.18.5, jspdf 2.5.1, autotable 3.8.2): nenhum código de terceiros roda vindo de CDN */
+const LIBS={xlsx:'vendor/xlsx.full.min.js',jspdf:'vendor/jspdf.umd.min.js',autotable:'vendor/jspdf.plugin.autotable.min.js'};
 const libs={};
 function loadLib(k){return libs[k]||(libs[k]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=LIBS[k];s.onload=res;s.onerror=()=>{libs[k]=null;rej(new Error(tx('Não consegui carregar o gerador de arquivo. Verifique a internet.')))};document.head.appendChild(s)}))}
 let toastTimer;

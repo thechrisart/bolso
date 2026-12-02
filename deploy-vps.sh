@@ -7,7 +7,8 @@ VPS="root@135.148.49.15"
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 cp index.html config.js i18n.js sw.js manifest.json icon.svg icon.png icon-192.png icon-512.png apple-touch-icon.png "$OUT/"
-chmod 755 "$OUT" # a pasta temporária nasce privada; o Nginx precisa ler
-chmod 644 "$OUT"/*
+cp -R vendor "$OUT/vendor"
+chmod 755 "$OUT" "$OUT/vendor" # a pasta temporária nasce privada; o Nginx precisa ler
+chmod 644 "$OUT"/*.* "$OUT"/vendor/*
 rsync -az --delete -e "ssh -o BatchMode=yes -o ConnectTimeout=10" "$OUT/" "$VPS:/var/www/kbtlab/bolso/"
 echo "✓ Publicado: https://kbtlab.net/bolso/"

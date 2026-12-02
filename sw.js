@@ -1,17 +1,18 @@
-// Service worker do Bolso: abre o app sem internet. Os dados financeiros nunca passam por este cache.
+// Service worker do Bolso: abre o app sem internet. Os dados financeiros nunca passam por este cache:
+// só entram aqui os arquivos da pasta do próprio app (/bolso/), nunca a API do Supabase em /supabase/.
 // Ao mudar a lista abaixo ou a forma de cachear, aumente a versão para descartar o cache antigo.
-const CACHE = 'bolso-v1';
-const SHELL = ['./', 'index.html', 'config.js', 'i18n.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png?v=3'];
-const SUPABASE_LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.50.0/dist/umd/supabase.js';
-// Bibliotecas com versão fixa e fontes. O Supabase (dados e login) fica de fora de propósito.
-const CDN = /^https:\/\/(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
+const CACHE = 'bolso-v2'; // v2: apaga as respostas da API que a v1 guardou por engano
+const SHELL = ['./', 'index.html', 'config.js', 'i18n.js', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png?v=3', 'vendor/supabase.js'];
+// Pasta do app (ex.: /bolso/). Qualquer outro caminho do mesmo domínio, como a API, passa direto pela rede.
+const SCOPE = new URL('./', self.location).pathname;
+// Só as fontes vêm de fora.
+const CDN = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com)\//;
 const NETWORK_TIMEOUT = 3000;
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await cache.addAll(SHELL);
-    await cache.add(new Request(SUPABASE_LIB, { mode: 'no-cors' })).catch(() => {});
     await self.skipWaiting();
   })());
 });
@@ -57,6 +58,6 @@ self.addEventListener('fetch', e => {
   const { request } = e;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin === self.location.origin) e.respondWith(networkFirst(request));
+  if (url.origin === self.location.origin && url.pathname.startsWith(SCOPE)) e.respondWith(networkFirst(request));
   else if (CDN.test(request.url)) e.respondWith(cacheFirst(request));
 });
