@@ -1,0 +1,41 @@
+{{ if eq .RedirectTo "https://kbtlab.net/bolso/" }}<!doctype html>
+<html><body style="margin:0;padding:0;background:#F6F5EF;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#15171C">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F5EF;padding:32px 12px">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #E3E1D8">
+<tr><td style="background:#15171C;padding:22px;text-align:center;color:#ffffff;font-size:24px;font-weight:800;letter-spacing:.5px"><span style="display:inline-block;width:30px;height:30px;line-height:30px;background:#F5C518;color:#15171C;border-radius:6px;margin-right:8px;font-size:20px;vertical-align:middle">B</span><span style="vertical-align:middle">BOL<span style="color:#F5C518">SO</span></span></td></tr>
+<tr><td style="padding:28px 24px 8px;text-align:center">
+<p style="margin:0 0 6px;font-size:16px">Seu código para entrar no Bolso</p>
+<p style="margin:0 0 6px;font-size:13px;color:#686A72">Your Bolso sign-in code · Tu código para entrar en Bolso</p>
+<p style="margin:18px 0;font-size:38px;font-weight:800;letter-spacing:10px;color:#15171C;background:#FBF1C4;border-radius:10px;padding:10px 0">{{ .Token }}</p>
+<p style="margin:0 0 4px;font-size:14px;color:#686A72">Digite no Bolso. Vale por 10 minutos.</p>
+<p style="margin:0 0 4px;font-size:14px;color:#686A72">Type it in Bolso. It expires in 10 minutes.</p>
+<p style="margin:0 0 18px;font-size:14px;color:#686A72">Escríbelo en Bolso. Vence en 10 minutos.</p>
+</td></tr>
+<tr><td style="padding:0 24px 26px;text-align:center;font-size:12px;color:#888">
+Se não foi você, ignore este e-mail. · If you didn't ask for this code, ignore this email. · Si no fuiste tú, ignora este correo.
+</td></tr>
+</table>
+</td></tr></table>
+</body></html>
+{{ else }}
+<!doctype html>
+<html><body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:32px 12px">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#ffffff;border-radius:16px;overflow:hidden">
+<tr><td style="background:#111111;padding:22px;text-align:center;color:#ffffff;font-size:24px;font-weight:800;letter-spacing:1px">TIMO<span style="font-weight:300">CREW</span></td></tr>
+<tr><td style="padding:28px 24px 8px;text-align:center">
+<p style="margin:0 0 6px;font-size:16px">Your login code · Seu código de acesso · Tu código de acceso</p>
+<p style="margin:18px 0;font-size:38px;font-weight:800;letter-spacing:10px;color:#6d28d9">{{ .Token }}</p>
+<p style="margin:0 0 4px;font-size:14px;color:#555">Type it in the app. It expires in 10 minutes.</p>
+<p style="margin:0 0 4px;font-size:14px;color:#555">Digite no app. Vale por 10 minutos.</p>
+<p style="margin:0 0 18px;font-size:14px;color:#555">Escríbelo en la app. Vence en 10 minutos.</p>
+</td></tr>
+<tr><td style="padding:0 24px 26px;text-align:center;font-size:12px;color:#888">
+If you didn't ask for this code, ignore this email. · Se não foi você, ignore este e-mail. · Si no fuiste tú, ignora este correo.
+</td></tr>
+</table>
+</td></tr></table>
+</body></html>
+{{ end }}

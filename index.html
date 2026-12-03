@@ -217,10 +217,7 @@ tfoot td{font-weight:600;background:var(--gold-soft);border-bottom:0}
 .auth label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}
 .auth input{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:11px 12px;font-size:16px}
 .auth input:focus{outline:none;border-color:var(--gold)}
-.pw{position:relative}
-.pw input{padding-right:48px}
-.eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:transparent;border-radius:8px;color:var(--muted);display:grid;place-items:center}
-.eye:hover{color:var(--ink);background:var(--line)}
+.auth input.code{font-size:28px;letter-spacing:8px;text-align:center;font-variant-numeric:tabular-nums}
 .auth .btn{width:100%;margin-top:18px;padding:12px}
 .auth .switch{display:block;margin:14px auto 0;background:none;border:0;color:var(--muted);font-size:14px;text-decoration:underline}
 .auth .msg{margin-top:14px;font-size:14px;padding:10px 12px;border-radius:8px;background:var(--gold-soft)}
@@ -363,7 +360,6 @@ async function initStore(){
   if(!sb)return showSetup();
   sb.auth.onAuthStateChange((ev,session)=>{
     setTimeout(()=>{
-      if(ev==='PASSWORD_RECOVERY')return showAuth('reset');
       if(ev==='SIGNED_OUT'){if($auth.hidden)showAuth('login');return}
       if((ev==='INITIAL_SESSION'||ev==='SIGNED_IN')&&session){if(S.user?.id!==session.user.id)startSession(session.user);return}
       if(ev==='INITIAL_SESSION')showAuth('login');
@@ -393,68 +389,60 @@ function showSetup(){
   S.authMode='setup';$main.hidden=true;showChrome(false);setStatus('error','Banco não configurado');$auth.hidden=false;
   $auth.innerHTML=`<div class="auth"><h1>${tx('Falta conectar o banco')}</h1><p>${tx('Abra o arquivo {0} e coloque a URL e a chave pública (anon) do seu projeto Supabase.','<code>config.js</code>')}</p></div>`;
 }
-const EYE={
-  open:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
-  closed:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>'};
-const AUTH_ERR={'Invalid login credentials':'E-mail ou senha incorretos.','Email not confirmed':'Confirme seu e-mail pelo link que enviamos antes de entrar.','User already registered':'Este e-mail já tem conta. Use "Entrar".',
-  'email rate limit exceeded':'Muitos e-mails enviados em pouco tempo. Aguarde cerca de uma hora e tente de novo.','Error sending confirmation email':'Não consegui enviar o e-mail de confirmação. Tente de novo mais tarde.',
-  'Email address not authorized':'O servidor de e-mail do Bolso ainda não envia para este endereço.','Load failed':'Sem conexão. Confira a internet e tente de novo.','Failed to fetch':'Sem conexão. Confira a internet e tente de novo.'};
+const AUTH_ERR={'Token has expired or is invalid':'Código errado ou vencido. Confira os números ou peça outro.',
+  'email rate limit exceeded':'Muitos e-mails enviados em pouco tempo. Aguarde cerca de uma hora e tente de novo.','Error sending magic link email':'Não consegui enviar o e-mail. Tente de novo mais tarde.',
+  'Error sending confirmation email':'Não consegui enviar o e-mail. Tente de novo mais tarde.','Signups not allowed for otp':'Este e-mail não tem conta no Bolso.',
+  'Load failed':'Sem conexão. Confira a internet e tente de novo.','Failed to fetch':'Sem conexão. Confira a internet e tente de novo.'};
+/* Entrada sem senha: o e-mail recebe um código de 6 dígitos. Quem ainda não tem conta ganha uma no primeiro código.
+   O endereço de retorno não abre nada; o servidor usa ele para mandar o e-mail com a cara do Bolso. */
+const BOLSO_URL=CFG.siteUrl||'https://kbtlab.net/bolso/';
+function authError(m){return /^For security purposes/.test(m)?tx('Aguarde alguns segundos e tente de novo.'):tx(AUTH_ERR[m]||m)}
+async function sendCode(email){const r=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:true,emailRedirectTo:BOLSO_URL}});return r.error?.message}
 function showAuth(mode,msg,opts={}){
-  /* No app o endereço é bolso://, que o Supabase não aceita nos links de e-mail: os links abrem no site */
-  const back=location.protocol==='bolso:'&&CFG.siteUrl?CFG.siteUrl:location.origin+location.pathname;
+  if(mode!=='code')mode='login';
   if(S.channel){sb.removeChannel(S.channel);S.channel=null}
   S.user=null;S.months={};S.ready=false;S.authMode=mode;
   $main.hidden=true;showChrome(false);setStatus('loading','Desconectado');$auth.hidden=false;
-  const T={login:[tx('Entrar'),tx('Acesse seu controle financeiro.'),tx('Entrar')],signup:[tx('Criar conta'),tx('Use seu e-mail e escolha uma senha com pelo menos 6 caracteres.'),tx('Criar conta')],
-    forgot:[tx('Esqueci a senha'),tx('Enviamos um link para você criar uma senha nova.'),tx('Enviar link')],reset:[tx('Nova senha'),tx('Escolha sua nova senha.'),tx('Salvar senha')]}[mode];
-  $auth.innerHTML=`<form class="auth" novalidate><h1>${T[0]}</h1><p>${T[1]}</p>
-    ${mode!=='reset'?`<label for="email">${tx('E-mail')}</label><input id="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" required>`:''}
-    ${mode!=='forgot'?`<label for="pass">${mode==='reset'?tx('Nova senha'):tx('Senha')}</label><div class="pw"><input id="pass" type="password" autocomplete="${mode==='login'?'current-password':'new-password'}" minlength="6" required><button type="button" class="eye" aria-label="${tx('Mostrar senha')}" aria-pressed="false">${EYE.open}</button></div>`:''}
-    <button class="btn primary" type="submit">${T[2]}</button>
+  const email=opts.email??S.authEmail??'';
+  $auth.innerHTML=mode==='login'?`<form class="auth" novalidate><h1>${tx('Entrar')}</h1><p>${tx('Digite seu e-mail. Enviamos um código de 6 dígitos para você entrar, sem senha.')}</p>
+    <label for="email">${tx('E-mail')}</label><input id="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <button class="btn primary" type="submit">${tx('Enviar código')}</button>
+    <div class="msg" ${msg?'':'hidden'}>${esc(msg||'')}</div></form>`
+  :`<form class="auth" novalidate><h1>${tx('Digite o código')}</h1><p>${tx('Enviamos um código para {0}. Confira também o spam.','<b>'+esc(email)+'</b>')}</p>
+    <label for="code">${tx('Código')}</label><input id="code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="10" required>
+    <button class="btn primary" type="submit">${tx('Entrar')}</button>
     <div class="msg" ${msg?'':'hidden'}>${esc(msg||'')}</div>
-    ${mode==='login'?`<button type="button" class="switch" id="resend" ${opts.resend?'':'hidden'}>${tx('Reenviar e-mail de confirmação')}</button><button type="button" class="switch" data-mode="signup">${tx('Ainda não tenho conta')}</button><button type="button" class="switch" data-mode="forgot">${tx('Esqueci a senha')}</button>`
-      :mode!=='reset'?`<button type="button" class="switch" data-mode="login">${tx('Voltar para entrar')}</button>`:''}
-  </form>`;
-  $auth.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>showAuth(b.dataset.mode));
-  const eye=$auth.querySelector('.eye');
-  if(eye)eye.onclick=()=>{const pass=$auth.querySelector('#pass'),show=pass.type==='password';
-    pass.type=show?'text':'password';eye.innerHTML=show?EYE.closed:EYE.open;
-    eye.setAttribute('aria-label',show?tx('Esconder senha'):tx('Mostrar senha'));eye.setAttribute('aria-pressed',show);pass.focus()};
-  $auth.querySelector('form').onsubmit=async e=>{
-    e.preventDefault();
-    const btn=e.target.querySelector('[type=submit]'),box=e.target.querySelector('.msg');
-    const email=$auth.querySelector('#email')?.value.trim(),password=$auth.querySelector('#pass')?.value;
-    const resend=$auth.querySelector('#resend');
-    const fail=m=>{box.hidden=false;box.className='msg err';box.textContent=/^For security purposes/.test(m)?tx('Aguarde alguns segundos e tente de novo.'):tx(AUTH_ERR[m]||m);btn.disabled=false;
-      if(m==='Email not confirmed'&&resend)resend.hidden=false};
-    if(mode!=='reset'&&!email)return fail(tx('Digite seu e-mail.'));
-    if(mode!=='forgot'&&(!password||password.length<6))return fail(tx('A senha precisa ter pelo menos 6 caracteres.'));
-    btn.disabled=true;
-    try{
-      if(mode==='login'){const r=await sb.auth.signInWithPassword({email,password});if(r.error)return fail(r.error.message)}
-      else if(mode==='signup'){const r=await sb.auth.signUp({email,password,options:{emailRedirectTo:back}});if(r.error)return fail(r.error.message);
-        /* E-mail já cadastrado: o Supabase responde sem erro, mas não envia nada e devolve identities vazio */
-        if(r.data.user?.identities?.length===0)return fail('User already registered');
-        if(!r.data.session)showAuth('login',tx('Conta criada. Abra o link que enviamos para {0} e depois entre aqui. Confira também o spam.',email),{email,resend:true})}
-      else if(mode==='forgot'){const r=await sb.auth.resetPasswordForEmail(email,{redirectTo:back});if(r.error)return fail(r.error.message);
-        showAuth('login',tx('Se o e-mail estiver cadastrado, o link para criar uma senha nova chega em instantes.'))}
-      else{const r=await sb.auth.updateUser({password});if(r.error)return fail(r.error.message);toast(tx('Senha alterada.'));startSession(r.data.user)}
-    }catch(err){fail(tx('Sem conexão. Confira a internet e tente de novo.'))}
-  };
-  const emailInput=$auth.querySelector('#email');if(emailInput&&opts.email)emailInput.value=opts.email;
-  const resendBtn=$auth.querySelector('#resend');
-  if(resendBtn)resendBtn.onclick=async()=>{
-    const box=$auth.querySelector('.msg'),email=$auth.querySelector('#email').value.trim();
-    const say=(text,err)=>{box.hidden=false;box.className=err?'msg err':'msg';box.textContent=text;resendBtn.disabled=false};
-    if(!email)return say(tx('Digite seu e-mail.'),true);
-    resendBtn.disabled=true;
-    try{const r=await sb.auth.resend({type:'signup',email,options:{emailRedirectTo:back}});
-      if(r.error){const m=r.error.message;return say(/^For security purposes/.test(m)?tx('Aguarde alguns segundos e tente de novo.'):tx(AUTH_ERR[m]||m),true)}
-      say(tx('Enviamos um novo link para {0}. Confira também o spam.',email))
-    }catch{say(tx('Sem conexão. Confira a internet e tente de novo.'),true)}
-  };
-  /* No celular o teclado não sobe sozinho: cobriria a tela e o aviso de instalação */
-  if(matchMedia('(hover:hover)').matches)$auth.querySelector('input')?.focus();
+    <button type="button" class="switch" id="resend">${tx('Reenviar código')}</button><button type="button" class="switch" id="other">${tx('Usar outro e-mail')}</button></form>`;
+  const form=$auth.querySelector('form'),btn=form.querySelector('[type=submit]'),box=form.querySelector('.msg');
+  const say=(text,err)=>{box.hidden=false;box.className=err?'msg err':'msg';box.textContent=text};
+  const fail=m=>{say(authError(m),true);btn.disabled=false};
+  if(mode==='login'){
+    const input=form.querySelector('#email');input.value=email;
+    form.onsubmit=async e=>{e.preventDefault();
+      const value=input.value.trim().toLowerCase();
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))return fail(tx('Digite seu e-mail.'));
+      btn.disabled=true;
+      try{const err=await sendCode(value);if(err)return fail(err);S.authEmail=value;showAuth('code')}
+      catch{fail(tx('Sem conexão. Confira a internet e tente de novo.'))}
+    };
+  }else{
+    const input=form.querySelector('#code');
+    input.oninput=()=>{input.value=input.value.replace(/\D/g,'');if(input.value.length===6)form.requestSubmit()};
+    form.onsubmit=async e=>{e.preventDefault();
+      const token=input.value;if(token.length<6)return fail(tx('Digite os 6 números do código.'));
+      btn.disabled=true;
+      try{const r=await sb.auth.verifyOtp({email,token,type:'email'});if(r.error){input.value='';return fail(r.error.message)}}
+      catch{fail(tx('Sem conexão. Confira a internet e tente de novo.'))}
+    };
+    const resend=form.querySelector('#resend');
+    resend.onclick=async()=>{resend.disabled=true;
+      try{const err=await sendCode(email);err?say(authError(err),true):say(tx('Enviamos um código novo para {0}.',email))}
+      catch{say(tx('Sem conexão. Confira a internet e tente de novo.'),true)}
+      resend.disabled=false};
+    form.querySelector('#other').onclick=()=>showAuth('login',null,{email:''});
+  }
+  /* No celular o teclado não sobe sozinho na tela do e-mail: cobriria o aviso de instalação. Na do código ele sobe. */
+  if(mode==='code'||matchMedia('(hover:hover)').matches)$auth.querySelector('input')?.focus();
 }
 /* Sair: salva o que estiver pendente (no máximo 4 s) e encerra a sessão mesmo sem internet */
 document.getElementById('logout').onclick=async e=>{
@@ -804,12 +792,11 @@ document.getElementById('lang').addEventListener('change',e=>{
   setLang(e.target.value);try{localStorage.setItem('bolso-lang',LANG)}catch{}
   applyLang();
   if($auth.hidden)return render();
-  /* Na tela de login, redesenha sem perder o que já foi digitado */
-  const email=$auth.querySelector('#email')?.value,pass=$auth.querySelector('#pass')?.value;
+  /* Na tela de entrada, redesenha sem perder o que já foi digitado */
   if(S.authMode==='setup')return showSetup();
-  showAuth(S.authMode);
-  const a=$auth.querySelector('#email'),b=$auth.querySelector('#pass');
-  if(a&&email)a.value=email;if(b&&pass)b.value=pass;
+  const email=$auth.querySelector('#email')?.value,code=$auth.querySelector('#code')?.value;
+  showAuth(S.authMode,null,email!=null?{email}:{});
+  const c=$auth.querySelector('#code');if(c&&code)c.value=code;
 });
 S.status=['loading','Conectando ao banco…'];applyLang();
 $main.querySelector('.loading').textContent=tx('Carregando seus lançamentos…');
