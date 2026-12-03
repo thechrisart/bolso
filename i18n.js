@@ -37,6 +37,12 @@ window.BOLSO_I18N = {
 
       // Login
       'Entrar': `Sign in`,
+      'Use sua conta Google para entrar no Bolso.': `Use your Google account to sign in to Bolso.`,
+      'Entrar com Google': `Sign in with Google`,
+      'Prefiro receber um código por e-mail': `I'd rather get a code by email`,
+      'Entrar com código': `Sign in with a code`,
+      'Voltar para entrar com Google': `Back to Google sign-in`,
+      'O Google não concluiu a entrada: {0}': `Google didn't finish signing you in: {0}`,
       'Digite seu e-mail. Enviamos um código de 6 dígitos para você entrar, sem senha.': `Enter your email. We'll send you a 6-digit code to sign in, no password needed.`,
       'E-mail': `Email`,
       'Enviar código': `Send code`,
@@ -251,6 +257,12 @@ window.BOLSO_I18N = {
 
       // Login
       'Entrar': `Entrar`,
+      'Use sua conta Google para entrar no Bolso.': `Usa tu cuenta de Google para entrar en Bolso.`,
+      'Entrar com Google': `Entrar con Google`,
+      'Prefiro receber um código por e-mail': `Prefiero recibir un código por correo`,
+      'Entrar com código': `Entrar con código`,
+      'Voltar para entrar com Google': `Volver a entrar con Google`,
+      'O Google não concluiu a entrada: {0}': `Google no completó el inicio de sesión: {0}`,
       'Digite seu e-mail. Enviamos um código de 6 dígitos para você entrar, sem senha.': `Escribe tu correo. Te enviamos un código de 6 dígitos para entrar, sin contraseña.`,
       'E-mail': `Correo electrónico`,
       'Enviar código': `Enviar código`,

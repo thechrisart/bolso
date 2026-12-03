@@ -1,13 +1,18 @@
+import AuthenticationServices
 import UIKit
 import WebKit
 
 final class WebViewController: UIViewController {
     private var webView: WKWebView!
     private var downloads: [ObjectIdentifier: URL] = [:]
+    private var authSession: ASWebAuthenticationSession?
+    /// O Google não aceita login dentro de WKWebView: abre numa janela segura do sistema, que volta por este endereço.
+    static let authCallbackScheme = "bolsoauth"
 
     override func loadView() {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(LocalFilesHandler(), forURLScheme: LocalFilesHandler.scheme)
+        config.userContentController.add(WeakScriptHandler(self), name: "bolsoAuth")
 
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
@@ -33,6 +38,24 @@ final class WebViewController: UIViewController {
         sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 0, height: 0)
         sheet.popoverPresentationController?.permittedArrowDirections = []
         present(sheet, animated: true)
+    }
+
+    /// Recebe da página o endereço de login do Google (só do próprio servidor) e devolve o resultado para ela.
+    private func startGoogleSignIn(_ address: String) {
+        guard let url = URL(string: address), url.scheme == "https", url.host == "kbtlab.net",
+              url.path.hasPrefix("/supabase/auth/v1/authorize") else { return }
+        authSession?.cancel()
+        let session = ASWebAuthenticationSession(url: url, callbackURLScheme: Self.authCallbackScheme) { [weak self] callback, error in
+            DispatchQueue.main.async {
+                self?.authSession = nil
+                guard let callback, error == nil else { return } // cancelado pela pessoa
+                self?.webView.callAsyncJavaScript(
+                    "await window.bolsoAuthCallback(url)", arguments: ["url": callback.absoluteString], in: nil, in: .page)
+            }
+        }
+        session.presentationContextProvider = self
+        authSession = session
+        session.start()
     }
 
     private func showDownloadError() {
@@ -168,3 +191,28 @@ extension WebViewController {
     }
 }
 #endif
+
+extension WebViewController: WKScriptMessageHandler {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        // Só aceita mensagens da página do próprio app.
+        guard message.name == "bolsoAuth", message.frameInfo.isMainFrame,
+              message.frameInfo.securityOrigin.protocol == LocalFilesHandler.scheme,
+              let address = message.body as? String else { return }
+        startGoogleSignIn(address)
+    }
+}
+
+extension WebViewController: ASWebAuthenticationPresentationContextProviding {
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        view.window ?? ASPresentationAnchor()
+    }
+}
+
+/// O WKUserContentController segura o handler com referência forte; isto evita prender a tela na memória.
+private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+    init(_ target: WKScriptMessageHandler) { self.target = target }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        target?.userContentController(controller, didReceive: message)
+    }
+}
